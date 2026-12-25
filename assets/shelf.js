@@ -1,4 +1,4 @@
-// 官網的五個動作：封面自己換、照片照規則重排、牆上的畫面翻到目錄、目錄翻頁、把東西推下桌。沒有這支，內容也都看得到
+// 官網的六個動作：封面自己換、照片照規則重排、挑照片排成一頁、牆上的畫面翻到目錄、目錄翻頁、把東西推下桌。沒有這支，內容也都看得到
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -54,6 +54,47 @@
         el.animate([{ transform: `translate(${p.left - q.left}px,${p.top - q.top}px)` }, { transform: 'none' }], { duration: 620, delay: n * 16, easing: 'cubic-bezier(.2,.85,.2,1)', fill: 'backwards' });
       });
     }));
+  }
+
+  // 挑照片分享：照點的順序編號，最多 9 張，右邊跟著排。排法跟 App 一樣：一排幾張照 PLANS，兩張一排時一寬一窄、每排換邊
+  const desk = $('.pick');
+  if (desk) {
+    const PLANS = [[1], [1, 1], [1, 2], [2, 2], [2, 3], [2, 2, 2], [2, 2, 3], [2, 3, 3], [3, 3, 3]], MOST = 9;
+    const tiles = $$('.tiles button', desk), rowsBox = $('.rows', desk), sheet = $('.sheet', desk), count = $('.count', desk), full = $('.full', desk), note = $('p.plain', desk);
+    let picked = tiles.filter(b => b.getAttribute('aria-pressed') === 'true');
+    const draw = () => {
+      tiles.forEach(b => { const n = picked.indexOf(b); b.setAttribute('aria-pressed', n >= 0); $('b', b).textContent = n >= 0 ? n + 1 : ''; });
+      count.textContent = picked.length + '／' + MOST;
+      rowsBox.textContent = '';
+      let at = 0;
+      (PLANS[picked.length - 1] || []).forEach((n, r) => {
+        const row = document.createElement('div');
+        if (n === 1) row.className = 'solo';
+        for (let i = 0; i < n; i++) {
+          const b = picked[at++], f = document.createElement('figure'), im = new Image();
+          im.src = b.dataset.src; im.alt = b.getAttribute('aria-label');
+          f.append(im);
+          if (n === 2) f.className = (i === r % 2) ? 'wide' : 'thin';
+          if (n < 3) { const c = document.createElement('figcaption'); c.textContent = b.dataset.say; f.append(c); }
+          row.append(f);
+        }
+        rowsBox.append(row);
+      });
+    };
+    tiles.forEach(b => b.addEventListener('click', () => {
+      full.textContent = '';
+      if (picked.includes(b)) picked = picked.filter(x => x !== b);
+      else if (picked.length >= MOST) { full.textContent = full.dataset.full; return; }
+      else picked.push(b);
+      draw();
+    }));
+    $('.again', desk).addEventListener('click', () => { picked = []; full.textContent = ''; draw(); });
+    $$('.out .chips button', desk).forEach(c => c.addEventListener('click', () => {
+      $$('.out .chips button', desk).forEach(x => x.setAttribute('aria-pressed', x === c));
+      const plain = c.dataset.m === 'plain';
+      sheet.classList.toggle('plain', plain); note.hidden = !plain;
+    }));
+    draw();
   }
 
   // 3 目錄：一次翻開一期
